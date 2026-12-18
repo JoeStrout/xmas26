@@ -10,6 +10,10 @@
 import "backdrop"
 import "snow"
 import "scroller"
+import "tree"
+import "effects"
+import "tracker"
+import "carol"
 
 scrollText = "    MERRY CHRISTMAS FROM MINI MICRO!     " +
   "THIS IS JUST PLACEHOLDER TEXT, TO SEE HOW THE SCROLLER LOOKS AS IT " +
@@ -39,22 +43,100 @@ end function
 setup = function
 	setupDisplays
 	backdrop.drawBackground bgDisp
+	globals.xmasTree = tree.Tree.make(letterDisp, 74, 140)
 	globals.scroll = scroller.Scroller.make(letterDisp, reflDisp, scrollText,
 		"/sys/fonts/NotoSerifBold-24.bmf", 2)
-	backdrop.drawReflectionMask pondDisp, scroll.surfaceY
-	y = backdrop.pondY
+	backdrop.drawReflectionMask pondDisp, bgDisp, scroll.surfaceY
+	globals.demoArea = effects.Demo.make(demoDisp, 480, 455)
+	y = backdrop.horizonY
 	globals.snowLayers = [
 		snow.SnowLayer.make(farSnowDisp, 90, 3, [0.25, 0.45], 140, y + 2, 0.4),
 		snow.SnowLayer.make(midSnowDisp, 45, 6, [0.6, 1.0], 190, y - 4, 0.7),
 		snow.SnowLayer.make(nearSnowDisp, 18, 12, [1.4, 2.2], 220, -20, 1.2)]
+	setupMusic
 	globals.frame = 0
+end function
+
+// Build the song and its player, and work out the frame on which each
+// section starts (so effect changes can fade out right on time).
+setupMusic = function
+	globals.song = carol.makeSong
+	song.prewarm
+	globals.player = song.player
+	// tag each sound with its instrument name, so we can tell what played
+	for ch in song.channels
+		for name in ch.sounds.indexes
+			ch.sounds[name].instName = name
+		end for
+	end for
+	globals.leadChan = -1
+	for i in song.channels.indexes
+		if song.channels[i].name == "lead" then globals.leadChan = i
+	end for
+	// rowStart[r]: the player frame on which row r plays
+	globals.rowStart = [1]
+	for f in song.rowFrames
+		rowStart.push rowStart[-1] + f
+	end for
+	globals.lastMark = 0
+	globals.restartIn = 0
+end function
+
+// React to the notes the player just played.
+musicVisuals = function
+	for e in player.triggered
+		snd = e[2]
+		if not snd.hasIndex("instName") then continue
+		name = snd.instName
+		if name == "kick" then
+			demoArea.kick 1
+		else if name == "snare" then
+			demoArea.kick 0.7
+		else if name == "crash" then
+			xmasTree.flash null, 1
+			xmasTree.flashStar 1
+		else if name == "bells" then
+			xmasTree.flashStar 0.8
+		end if
+		if e[1] == leadChan and e[6] != null then xmasTree.flash e[6] % 4, 1
+	end for
+end function
+
+// Advance the music one frame; return frames until the next section.
+updateMusic = function
+	if player.done then
+		// a short pause at the end, then start over
+		if restartIn == 0 then globals.restartIn = 150
+		globals.restartIn -= 1
+		if restartIn == 0 then
+			player.reset
+			globals.lastMark = 0
+			demoArea.next
+			return null
+		end if
+		return restartIn
+	end if
+	player.update
+	if player.markIdx != lastMark and player.markIdx >= 0 then
+		globals.lastMark = player.markIdx
+		demoArea.next
+	end if
+	musicVisuals
+	marks = song.marks
+	if lastMark + 1 < marks.len then
+		return rowStart[marks[lastMark + 1].row] - player.frame
+	end if
+	return rowStart[-1] - player.frame + 150
 end function
 
 update = function
 	globals.frame += 1
+	remaining = updateMusic
 	snow.SnowLayer.wind = 0.3 * sin(frame * 0.004) + 0.15 * sin(frame * 0.0137)
 	for layer in snowLayers
 		layer.update
 	end for
 	scroll.update
+	xmasTree.update
+	demoArea.update remaining
 end function
