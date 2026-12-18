@@ -436,3 +436,52 @@ Player.doEvent = function(e)
 	end if
 	self.triggered.push e
 end function
+
+//----------------------------------------------------------------------
+// Audition one pattern, for trying things out.
+//----------------------------------------------------------------------
+
+// Play a pattern string (same tokens as song patterns, e.g.
+// "B3 . . . A3 . B3 . G3 . . ."), using this song's instruments.
+//	instName: instrument to use (default: the first channel's); give
+//		"drums" to play a drum pattern with the song's kit.
+//	count: how many times to play it through.
+//	chord: chord for R and L tokens (one chord per bar, looping).
+// Waits until it's done; press any key to stop early.
+Song.playPattern = function(pat, instName=null, count=1, chord="G")
+	s = Song.make
+	s.instruments = self.instruments
+	s.kit = self.kit
+	s.framesPerRow = self.framesPerRow
+	s.rowsPerBar = self.rowsPerBar
+	s.patterns.p = pat
+	if instName == "drums" then
+		s.addChannel "x", "", 0, true
+	else
+		if instName == null then instName = self.channels[0].inst.name
+		if not self.instruments.hasIndex(instName) then
+			print "tracker: no instrument named " + instName
+			return
+		end if
+		s.addChannel "x", instName
+	end if
+	nRows = s.patternTokens("p").len * count
+	if nRows == 0 then return
+	// one section of whole bars, then cut it down to just nRows rows
+	s.addSection "p", ceil(nRows / s.rowsPerBar), chord, {"x": "p*" + count}
+	s.order = ["p"]
+	s.compile
+	s.rows = s.rows[:nRows]
+	s.rowFrames = s.rowFrames[:nRows]
+	s.prewarm
+	p = s.player
+	while not p.done
+		if key.available then
+			key.get
+			p.stopAll
+			return
+		end if
+		p.update
+		yield
+	end while
+end function

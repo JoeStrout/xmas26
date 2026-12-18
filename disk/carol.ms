@@ -68,24 +68,72 @@ makeSong = function
 	song.addChannel "drums", "", 0, true
 
 	//--- Patterns (12 rows per bar) -----------------------------------
-	// Melody from Leontovych's "Shchedryk", in G major, an octave below
-	// the usual vocal range (the guitar sample can't go above G4).
+	// Melody from Leontovych's "Shchedryk", recast in G major (the motif
+	// is G F# G E, harmonized with major chords), an octave below the
+	// usual vocal range (the guitar sample can't go above G4).
 	p = song.patterns
-	p.osti   = "B3 . . . A3 . B3 . G3 . . ."		// the famous ostinato
-	p.climb  = "D4 . . . C4 . D4 . B3 . . ."		// same, a third higher
+	p.osti   = "G3 . . . F#3 . G3 . E3 . . ."		// the famous ostinato
+	p.climb  = "B3 . . . A3 . B3 . G3 . . ."		// same, a third higher
 	p.bridge = [
-		"G4 . G4 . G4 . . . F#4 . E4 .",
-		"D4 . D4 . D4 . . . C4 . B3 .",
-		"C4 . C4 . C4 . . . D4 . C4 .",
-		"G3 . . . G3 . G3 . G3 . . ."]
-	p.rise   = "D3 . E3 . F#3 . G3 . A3 . B3 . | C4 . D4 . C4 . . . B3 . . ."
-	p.riseH  = "F#3 . G3 . A3 . B3 . C4 . D4 . | E4 . F#4 . E4 . . . D4 . . ."
-	p.bell   = "B5 . . . A5/6 . B5/6 . G5/7 . . ."
+		"E4 . . . E4 . E4 . D4 . C4 .",
+		"B3 . . . B3 . B3 . A3 . G3 .",
+		"A3 . . . A3 . A3 . B3 . A3 .",
+		"E3 . . . E3 . E3 . E3 . . ."]
+	p.rise   = "B2 . C3 . D3 . E3 . F#3 . G3 . | A3 . B3 . A3 . . . G3 . . ."
+	p.riseH  = "D3 . E3 . F#3 . G3 . A3 . B3 . | C4 . D4 . C4 . . . B3 . . ."
+	p.bell   = "G5 . . . F#5/6 . G5/6 . E5/7 . . ."
 	p.bellFade = [
 		". . . . . . . . . . . .",
-		"B5/7 . . . A5/5 . B5/5 . G5/5 . . .",
-		"B5/5 . . . A5/4 . B5/4 . G5/4 . . .",
+		"G5/7 . . . F#5/5 . G5/5 . E5/5 . . .",
+		"G5/5 . . . F#5/4 . G5/4 . E5/4 . . .",
 		"G5/4 . . . . . . . . . . ."]
+	// Lead melody for the verses.  Like the altos' slow descent in the
+	// original (bars 4-11), it walks down one step per bar, here a tenth
+	// above the bass, with a little turn at the end of each bar.
+	p.desc = [
+		"B3 . . . . . . . C4 . B3 .",
+		"A3 . . . . . . . B3 . A3 .",
+		"G3 . . . . . . . A3 . G3 .",
+		"F#3 . . . . . . . G3 . A3 .",
+		"E3 . . . . . . . F#3 . E3 .",
+		"D3 . . . . . . . E3 . D3 .",
+		"C3 . . . . . . . D3 . E3 .",
+		"D3 . . . . . . . . . . ."]
+	p.descH = [		// a third below desc
+		"G3 . . . . . . . A3 . G3 .",
+		"F#3 . . . . . . . G3 . F#3 .",
+		"E3 . . . . . . . F#3 . E3 .",
+		"D3 . . . . . . . E3 . F#3 .",
+		"C3 . . . . . . . D3 . C3 .",
+		"B2 . . . . . . . C3 . B2 .",
+		"A2 . . . . . . . B2 . C3 .",
+		"A2 . . . . . . . . . . ."]
+	// Verse 2 lead (over the original's bars 12-15 harmony, C Em Am Em):
+	// the motif's shape on each chord, in thirds and fourths above the
+	// ostinato, then a longer phrase that heads down into the climb.
+	p.tune2 = [
+		"E4 . . . D4 . E4 . C4 . . .",
+		"B3 . . . A3 . B3 . G3 . . .",
+		"C4 . . . B3 . C4 . A3 . . .",
+		"B3 . . . . . . . . . . .",
+		"E4 . . . D4 . E4 . G4 . . .",
+		"G4 . . . F#4 . E4 . D4 . B3 .",
+		"C4 . . . . . . . B3 . A3 .",
+		"A3 . . . . . . . F#3 . A3 ."]
+	// Cello lines from the original's tenor and alto parts
+	p.tenV1   = [		// bars 8-11: enters halfway through the verse
+		". . . . . . . . . . . .", ". . . . . . . . . . . .",
+		". . . . . . . . . . . .", ". . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .", "B2 . . . . . . . . . . .",
+		"A2 . . . . . . . . . . .", "A2 . . . . . . . . . . ."]
+	p.tenV2   = "A2 . . . A2 . A2 . A2 . . . | B2 . . . B2 . B2 . B2 . . . | C3 . . . C3 . C3 . C3 . . . | B2 . . . B2 . B2 . B2 . . ."
+	p.tenClimb = "B2 . . . . . . . . . . . | C3 . . . . . . . . . . . | D3 . . . C3 . . . B2 . . . | E3 . D3 . C3 . . . B2 . . ."
+	p.tenBridge = [
+		"B2 . . . C3 . C3 . B2 . A2 .",
+		"B2 . . . B2 . B2 . B2 . . .",
+		"C3 . . . C3 . C3 . D3 . C3 .",
+		"B2 . . . B2 . B2 . B2 . . ."]
+	p.altRise = "B2 . . . . . . . . . . . | C3 . . . D3 . . . E3 . . ."
 	// Rhythm guitar (R = chord root) and bass (L = bass note of the chord)
 	p.ring    = "R2 . . . . . . . . . . ."
 	p.gallop  = "R2 . R2/6 R2/6 R2 . R2/6 R2/6 R2 . R2/6 R2/6"
@@ -116,8 +164,9 @@ makeSong = function
 	p.endD    = "KCF . . . . . . . . . . ."
 
 	//--- Sections ----------------------------------------------------
-	// Descending bass under the ostinato
-	progV = "G D/F# Em D C Bm Am D"
+	// Descending bass under the ostinato (the motif's G fits every chord;
+	// C/D is a suspended D that leads back to G)
+	progV = "G G/F# Em G/D C G/B Am C/D"
 
 	song.addSection "intro1", 4, "G", {
 		"bells": "bell",
@@ -130,18 +179,22 @@ makeSong = function
 		"bass": "bRing",
 		"drums": "tomQ*3 tomRoll" }
 
-	// Bars 1-8 of the tune: the ostinato
+	// The melody enters; the ostinato moves to the bells
 	song.addSection "verse1", 8, progV, {
-		"lead": "osti",
+		"lead": "desc",
+		"bells": "bell",
+		"pad": "tenV1",
 		"rhyL": "gallop",
 		"rhyR": "ring",
 		"bass": "b8",
 		"drums": "gAc gA*6 fill" }
 
-	// Bars 9-16: ostinato again, with a harmony a third above
-	song.addSection "verse2", 8, progV, {
-		"lead": "osti",
-		"harm": "climb",
+	// The original's bars 12-15 harmony, twice; the ostinato is now on
+	// the second guitar and the bells
+	song.addSection "verse2", 8, "C Em Am Em C Em Am D", {
+		"lead": "tune2",
+		"harm": "osti",
+		"pad": "tenV2",
 		"rhyL": "gallop",
 		"rhyR": "ring",
 		"bass": "bGallop",
@@ -149,9 +202,10 @@ makeSong = function
 		"drums": "gBc gB*6 fill" }
 
 	// Bars 17-20: the motif a third higher
-	song.addSection "climb", 4, "G Em C D", {
+	song.addSection "climb", 4, "G C G Em", {
 		"lead": "climb",
 		"harm": "osti",
+		"pad": "tenClimb",
 		"rhyL": "gallop",
 		"rhyR": "ring",
 		"bass": "bGallop",
@@ -164,29 +218,30 @@ makeSong = function
 		"harm": "bridge-12",
 		"rhyL": "chug8",
 		"rhyR": "ring",
-		"bass": "b8",
+		"bass": "osti-24",		// as in the original, the bass takes the ostinato
 		"bells": "bridge+24",
-		"pad": "celR",
+		"pad": "tenBridge",
 		"drums": "gAc gA*2 fill" }
 
 	// Bars 25-28: the rising scale, twice
-	song.addSection "rise", 4, "D C D G", {
+	song.addSection "rise", 4, "G Am G D", {
 		"lead": "rise",
 		"harm": "riseH",
+		"pad": "altRise",
 		"rhyL": "gallop",
 		"rhyR": "ring",
 		"bass": "bGallop",
 		"drums": "gBc gB*2 roll" }
 
-	song.addSection "brk", 8, "G G Em Em C C D D", {
+	song.addSection "brk", 8, "G G Em Em C C C/D C/D", {
 		"rhyL": "brk",
 		"bass": "bBrk",
 		"bells": "bell",
 		"drums": "half*3 roll*2" }
 
 	song.addSection "verse3", 8, progV, {
-		"lead": "osti",
-		"harm": "climb",
+		"lead": "desc",
+		"harm": "descH",
 		"rhyL": "gallop",
 		"rhyR": "ring",
 		"bass": "bGallop",
@@ -206,4 +261,15 @@ makeSong = function
 		"brk", "verse3", "climb", "bridge", "rise", "outro"]
 	song.compile
 	return song
+end function
+
+// Audition a pattern with this song's instruments (default "gtr"), e.g.
+//	carol.play "B3 . . . A3 . B3 . G3 . . ."
+//	carol.play "B5 . . . A5/6 . B5/6 . G5/7 . . .", "bells"
+//	carol.play "Kh . h . Sh . kh . Sh . h .", "drums", 4
+// See tracker.Song.playPattern for the other options.
+cachedSong = null
+play = function(pat, instName="gtr", count=1, chord="G")
+	if outer.cachedSong == null then outer.cachedSong = makeSong
+	outer.cachedSong.playPattern pat, instName, count, chord
 end function
