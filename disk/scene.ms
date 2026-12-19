@@ -38,6 +38,9 @@ setupDisplays = function
 	globals.demoDisp = display(5)
 	globals.farSnowDisp = display(6)
 	globals.bgDisp = display(7)
+	
+	// for debugging, replace the near snow with a text display:
+	//display(0).mode = displayMode.text; globals.text = display(0)
 end function
 
 setup = function
@@ -79,20 +82,22 @@ setupMusic = function
 		rowStart.push rowStart[-1] + f
 	end for
 	globals.lastMark = 0
+	globals.lastRow = -1
 	globals.restartIn = 0
 end function
 
-// React to the notes the player just played.
+// React to the notes the player just played.  The demo effects pulse on
+// the beat (4 per bar), whatever the drums are doing.
 musicVisuals = function
+	if player.curRow != lastRow then
+		globals.lastRow = player.curRow
+		if player.rowInBar % (song.rowsPerBar / 3) == 0 then demoArea.kick 1
+	end if
 	for e in player.triggered
 		snd = e[2]
 		if not snd.hasIndex("instName") then continue
 		name = snd.instName
-		if name == "kick" then
-			demoArea.kick 1
-		else if name == "snare" then
-			demoArea.kick 0.7
-		else if name == "crash" then
+		if name == "drum_c" then
 			xmasTree.flash null, 1
 			xmasTree.flashStar 1
 		else if name == "bells" then

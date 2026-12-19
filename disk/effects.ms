@@ -12,11 +12,6 @@ ensureImport "snow"
 
 dotImage = snow.flakeImage(12)
 
-hex2 = function(n)
-	n = round(mathUtil.clamp(n, 0, 255))
-	return "0123456789ABCDEF"[floor(n/16)] + "0123456789ABCDEF"[n%16]
-end function
-
 // Return HTML color c with its alpha scaled to a (0-1).
 fadeColor = function(c, a)
 	return c[:7] + hex2(255 * a)
@@ -185,9 +180,12 @@ GiftBox.start = function(demo)
 end function
 
 GiftBox.update = function(demo, t, fade)
-	// bounce: a hop on each beat
-	if demo.pulse == 1 then self.bounceV = 7
-	self.bounceV -= 0.6
+	// bounce: a hop on each beat, landing just before the next one
+	if demo.pulse == 1 then
+		self.bounceV = 6.5
+		self.bounceY = 0
+	end if
+	self.bounceV -= 0.75
 	self.bounceY += self.bounceV
 	if self.bounceY < 0 then
 		self.bounceY = 0
@@ -419,6 +417,7 @@ Demo.make = function(disp, cx, cy)
 	k32 = new Lissajous
 	k32.a = 2; k32.b = 3; k32.c = 4
 	d.effects = [new Lissajous, new CandyBars, new Snowflake, new SpinText, new GiftBox, k32]
+	// For debugging, assign just one: d.effects = [new GiftBox]
 	for e in d.effects
 		e.prepare
 	end for
@@ -428,6 +427,7 @@ Demo.make = function(disp, cx, cy)
 end function
 
 Demo.next = function
+	if self.index >= 0 and self.effects.len < 2 then return
 	self.disp.sprites = []
 	self.index = (self.index + 1) % self.effects.len
 	self.effect = self.effects[self.index]

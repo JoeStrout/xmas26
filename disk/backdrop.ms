@@ -15,7 +15,7 @@ horizonY = 250
 // The pond is an ellipse, centered below the bottom of the screen.
 pondCX = 480
 pondCY = -132
-pondRX = 450
+pondRX = 550
 pondRY = 360
 pondTop = pondCY + pondRY		// y of the far shore (228)
 
