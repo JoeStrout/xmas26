@@ -7,6 +7,7 @@
 //	2 pixels:  pond (translucent)	6 sprites: far snow
 //	3 sprites: reflections			7 pixels:  sky, forest, reflections
 
+import "stringUtil"
 import "backdrop"
 import "snow"
 import "scroller"
@@ -15,10 +16,23 @@ import "effects"
 import "tracker"
 import "carol"
 
-scrollText = "    MERRY CHRISTMAS FROM MINI MICRO!     " +
-  "THIS IS JUST PLACEHOLDER TEXT, TO SEE HOW THE SCROLLER LOOKS AS IT " +
-  "WAVES ITS WAY ACROSS THE FROZEN POND...     " +
-  "GREETINGS TO EVERYONE IN THE MINISCRIPT COMMUNITY!     "
+// Fallback scroll text, used only if scrollText.txt can't be found.
+defaultScrollText = "    MERRY CHRISTMAS FROM MINI MICRO!     "
+
+// Load the scroll text from scrollText.txt (looked for in the current
+// directory, then the import paths).  Lines are joined with a space;
+// blank lines and lines starting with // are skipped.
+loadScrollText = function
+	for dir in [file.curdir] + env.importPaths
+		lines = file.readLines(file.child(dir, "scrollText.txt"))
+		if lines == null then continue
+		for i in lines.indexes
+			lines[i] = lines[i].rot13
+		end for
+		return lines.join(" ")
+	end for
+	return defaultScrollText
+end function
 
 setupDisplays = function
 	for i in range(0, 7)
@@ -47,7 +61,7 @@ setup = function
 	setupDisplays
 	backdrop.drawBackground bgDisp
 	globals.xmasTree = tree.Tree.make(letterDisp, 74, 140)
-	globals.scroll = scroller.Scroller.make(letterDisp, reflDisp, scrollText,
+	globals.scroll = scroller.Scroller.make(letterDisp, reflDisp, loadScrollText,
 		"/sys/fonts/NotoSerifBold-24.bmf", 2)
 	backdrop.drawReflectionMask pondDisp, bgDisp, scroll.surfaceY
 	globals.demoArea = effects.Demo.make(demoDisp, 480, 455)

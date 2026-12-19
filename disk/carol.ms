@@ -87,27 +87,17 @@ makeSong = function
 		"G5/7 . . . F#5/5 . G5/5 . E5/5 . . .",
 		"G5/5 . . . F#5/4 . G5/4 . E5/4 . . .",
 		"G5/4 . . . . . . . . . . ."]
-	// Lead melody for the verses.  Like the altos' slow descent in the
-	// original (bars 4-11), it walks down one step per bar, here a tenth
-	// above the bass, with a little turn at the end of each bar.
-	p.desc = [
-		"B3 . . . . . . . C4 . B3 .",
-		"A3 . . . . . . . B3 . A3 .",
-		"G3 . . . . . . . A3 . G3 .",
-		"F#3 . . . . . . . G3 . A3 .",
-		"E3 . . . . . . . F#3 . E3 .",
-		"D3 . . . . . . . E3 . D3 .",
-		"C3 . . . . . . . D3 . E3 .",
-		"D3 . . . . . . . . . . ."]
-	p.descH = [		// a third below desc
-		"G3 . . . . . . . A3 . G3 .",
-		"F#3 . . . . . . . G3 . F#3 .",
-		"E3 . . . . . . . F#3 . E3 .",
-		"D3 . . . . . . . E3 . F#3 .",
-		"C3 . . . . . . . D3 . C3 .",
-		"B2 . . . . . . . C3 . B2 .",
-		"A2 . . . . . . . B2 . C3 .",
-		"A2 . . . . . . . . . . ."]
+	// Verse melody: the original's alto line (bars 4-11), G F Eb D twice,
+	// moved down a tenth like the ostinato and then up an octave, so it
+	// sits above the ostinato.
+	p.desc = "E4 . . . . . . . . . . . | D4 . . . . . . . . . . . | C4 . . . . . . . . . . . | B3 . . . . . . . . . . ."
+	// Its harmony: the ostinato for four bars, then the original's tenor
+	// (Eb Bb C G in bars 8-11), in the same octave as desc.
+	p.descH = [
+		"G3 . . . F#3 . G3 . E3 . . .", "G3 . . . F#3 . G3 . E3 . . .",
+		"G3 . . . F#3 . G3 . E3 . . .", "G3 . . . F#3 . G3 . E3 . . .",
+		"C4 . . . . . . . . . . .", "G3 . . . . . . . . . . .",
+		"A3 . . . . . . . . . . .", "E3 . . . . . . . . . . ."]
 	// Verse 2 lead (over the original's bars 12-15 harmony, C Em Am Em):
 	// the motif's shape on each chord, in thirds and fourths above the
 	// ostinato, then a longer phrase that heads down into the climb.
@@ -124,8 +114,8 @@ makeSong = function
 	p.tenV1   = [		// bars 8-11: enters halfway through the verse
 		". . . . . . . . . . . .", ". . . . . . . . . . . .",
 		". . . . . . . . . . . .", ". . . . . . . . . . . .",
-		"C3 . . . . . . . . . . .", "B2 . . . . . . . . . . .",
-		"A2 . . . . . . . . . . .", "A2 . . . . . . . . . . ."]
+		"C3 . . . . . . . . . . .", "G2 . . . . . . . . . . .",
+		"A2 . . . . . . . . . . .", "E2 . . . . . . . . . . ."]
 	p.tenV2   = "A2 . . . A2 . A2 . A2 . . . | B2 . . . B2 . B2 . B2 . . . | C3 . . . C3 . C3 . C3 . . . | B2 . . . B2 . B2 . B2 . . ."
 	p.tenClimb = "B2 . . . . . . . . . . . | C3 . . . . . . . . . . . | D3 . . . C3 . . . B2 . . . | E3 . D3 . C3 . . . B2 . . ."
 	p.tenBridge = [
@@ -164,9 +154,10 @@ makeSong = function
 	p.endD    = "KCF . . . . . . . . . . ."
 
 	//--- Sections ----------------------------------------------------
-	// Descending bass under the ostinato (the motif's G fits every chord;
-	// C/D is a suspended D that leads back to G)
-	progV = "G G/F# Em G/D C G/B Am C/D"
+	// Descending bass under the ostinato.  The upper notes follow the
+	// original's harmony (Gm F Eb Gm/D, then Eb Bb Cm Gm), so each chord
+	// fits the alto line in desc.
+	progV = "G D/F# C/E G/D C G/B Am G/D"
 
 	song.addSection "intro1", 4, "G", {
 		"bells": "bell",
