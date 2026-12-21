@@ -6,7 +6,8 @@
 //	lower staff -> tenor, bari (organ), bass (bass synth, an octave down;
 //		only where the lower staff has three notes at once)
 // Added: rhythm guitars (rhyL, rhyR) playing power chords on each bar's
-// root, taken from the score's lowest note on the downbeat.
+// root, taken from the score's lowest note on the downbeat; and the intro
+// is on clean guitar, with sleigh bells for 4 bars before and after.
 // One row = one 16th note; 12 rows per bar.  The source has only 8ths
 // and longer.  A "-" ends a note, so every note keeps its written length.
 //
@@ -83,13 +84,16 @@ makeSong = function
 	song.rowsPerBar = 12
 
 	//--- Instruments -------------------------------------------------
-	// (the electric guitar sample is really a C3 power chord)
-	// Our samples (from RJ Pasin's free guitar samples): a single lead
-	// note, A4, and two power chords, on B2 and D2.  "chugB"/"chugD" cut
-	// the chord short; "ringB"/"ringD" let it ring.
+	// Our samples, in sounds/:
+	//	leadA4, chordD2: from RJ Pasin's free guitar samples
+	//	cleanG4, powerF2: FreePats "Electric Guitar FSBS" (CC0); powerF2
+	//		is its F2 note plus a fifth, run through our own distortion
+	// "chugF"/"chugD" cut the power chord short; "ringF"/"ringD" let it ring.
 	song.addInstrument "lead", soundPath("leadA4.ogg"), 69, 0.3
-	song.addInstrument "chugB", soundPath("chordB2.ogg"), 47, 0.3, 6
-	song.addInstrument "ringB", soundPath("chordB2.ogg"), 47, 0.35
+	song.addInstrument "clean", soundPath("cleanG4.ogg"), 67, 0.3
+	song.addInstrument "sleigh", soundPath("sleigh-bell.ogg"), 60, 0.45
+	song.addInstrument "chugF", soundPath("powerF2.ogg"), 41, 0.3, 6
+	song.addInstrument "ringF", soundPath("powerF2.ogg"), 41, 0.35
 	song.addInstrument "chugD", soundPath("chordD2.ogg"), 38, 0.3, 6
 	song.addInstrument "ringD", soundPath("chordD2.ogg"), 38, 0.35
 	// (the /sys electric guitar sample is really a C3 power chord)
@@ -118,12 +122,13 @@ makeSong = function
 
 	//--- Channels ----------------------------------------------------
 	song.addChannel "lead", "lead", -0.1
-	song.addChannel "rhyL", "chugB", -0.7
+	song.addChannel "rhyL", "chugF", -0.7
 	song.addChannel "rhyR", "chugD", 0.7
 	song.addChannel "alto", "organ", 0.3
 	song.addChannel "tenor", "organ", -0.4
 	song.addChannel "bari", "organ", 0.45
 	song.addChannel "bass", "bass", 0
+	song.addChannel "sleigh", "sleigh", 0.2
 	song.addChannel "drums", "", 0, true
 
 	//--- Patterns (generated from the MIDI file) ---------------------
@@ -132,6 +137,17 @@ makeSong = function
 	p.chug = "R2 . R2/6 . R2 . R2/6 . R2 . R2/6 ."		// eighth-note chugs
 	
 	p.ring = "R2 . . . . . . . . . . ."
+	// Sleigh bells on the beat, accenting beat 1 (they're unpitched; C4
+	// plays the sample as recorded)
+	p.sleigh = "C4 . . . C4/6 . . . C4/6 . . ."
+	p.sleighEnd = [		// starts with the final chord, then fades away
+		". . . . . . . . . . . .",
+		"C4 . . . C4/6 . . . C4/6 . . ."]
+	p.sleighFade = [
+		"C4/8 . . . C4/5 . . . C4/5 . . .",
+		"C4/7 . . . C4/4 . . . C4/4 . . .",
+		"C4/5 . . . C4/3 . . . C4/3 . . .",
+		"C4/4 . . . C4/2 . . . . . . ."]
 	// intro: bars 1-4
 	p.lead_intro = [
 		"Bb4 . . . A4/7 . Bb4/7 . G4/7 . . .",
@@ -372,7 +388,7 @@ makeSong = function
 	// high are played twice.  (The verse starts by stopping the lower
 	// voices, which matters on its second time through.)
 	// prog: each bar's chord root, for the rhythm guitars (R2 tokens);
-	// rhythm: their pattern for the section (rhyR gets the D2 chord).
+	// rhythm: their pattern for the section (rhyL plays the F2 chord, rhyR the D2).
 	chans = ["lead", "alto", "tenor", "bari", "bass"]
 	addSec = function(name, bars, prog="G", rhythm=null)
 		parts = {}
@@ -384,28 +400,32 @@ makeSong = function
 			parts.rhyL = "chug"
 			parts.rhyR = "chug"
 		else if rhythm == "ring" then
-			parts.rhyL = "ring@ringB"
+			parts.rhyL = "ring@ringF"
 			parts.rhyR = "ring@ringD"
 		end if
 		song.addSection name, bars, prog, parts
 	end function
+	song.addSection "bells", 4, "G", {"sleigh": "sleigh"}	// before bar 1
 	addSec "intro", 4		// bars 1-4
+	song.sections.intro.parts.lead = "lead_intro@clean"	// clean until the verse
 	addSec "verse", 8, "G F Eb D Eb D C G", "chug"		// bars 5-12, 37-44
 	addSec "chorus", 8, "Eb G C G G G G G", "chug"		// bars 13-20, 45-52
 	addSec "high", 8, "Bb Bb Bb Bb D D D D", "chug"		// bars 21-28, 53-60
 	addSec "calm", 8, "G Eb D C G G G G", "ring"		// bars 29-36
 	addSec "calm2", 8, "G Eb D C G G G G", "ring"		// bars 61-68
 	addSec "ending", 2, "Bb G", "ring"					// bars 69-70
+	song.sections.ending.parts.sleigh = "sleighEnd"
+	song.addSection "outro", 4, "G", {"sleigh": "sleighFade"}	// after bar 70
 
-	song.order = ["intro", "verse", "chorus", "high", "calm",
-		"verse", "chorus", "high", "calm2", "ending"]
+	song.order = ["bells", "intro", "verse", "chorus", "high", "calm",
+		"verse", "chorus", "high", "calm2", "ending", "outro"]
 	song.compile
 	return song
 end function
 
 // Audition a pattern with this song's instruments (default "lead"), e.g.
 //	carol.play "Bb4 . . . A4 . Bb4 . G4 . . ."
-//	carol.play "R2 . R2/6 . R2 . R2/6 . R2 . R2/6 .", "chugB", 2, "G F"
+//	carol.play "R2 . R2/6 . R2 . R2/6 . R2 . R2/6 .", "chugF", 2, "G F"
 //	carol.play "D3 . . . . . . . . . . .", "organ"
 //	carol.play "Kh . h . Sh . kh . Sh . h .", "drums", 4
 // See tracker.Song.playPattern for the other options.

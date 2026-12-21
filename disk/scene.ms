@@ -114,7 +114,7 @@ musicVisuals = function
 		if name == "drum_c" then
 			xmasTree.flash null, 1
 			xmasTree.flashStar 1
-		else if name == "bells" then
+		else if name == "bells" or name == "sleigh" then
 			xmasTree.flashStar 0.8
 		end if
 		if e[1] == leadChan and e[6] != null then xmasTree.flash e[6] % 4, 1
