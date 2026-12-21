@@ -1,5 +1,12 @@
-// carol.ms: "Carol of the Bells" (Leontovych's "Shchedryk"), metal
-// arrangement in G major, 3/4.  One row = one 16th note; 12 rows per bar.
+// carol.ms: "Carol of the Bells" (Leontovych's "Shchedryk"), in G minor,
+// 3/4.  The notes are converted directly from a two-staff choral
+// arrangement (Carol-of-the-Bells-flute.midi, made with LilyPond), one
+// octave down, with each staff split into one-note-at-a-time voices:
+//	upper staff -> lead (guitar), alto (organ)
+//	lower staff -> tenor, bari (organ), bass (bass synth; only where the
+//		lower staff has three notes at once)
+// One row = one 16th note; 12 rows per bar.  The source has only 8ths
+// and longer.  A "-" ends a note, so every note keeps its written length.
 //
 //	import "carol"
 //	song = carol.makeSong		// returns a compiled tracker.Song
@@ -17,7 +24,7 @@ end function
 
 bassSynth = function
 	snd = new Sound
-	snd.init 0.7, 65.41, [1, 0.8, 0.6, 0.4, 0], Sound.sawtoothWave
+	snd.init 1.6, 65.41, [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0], Sound.sawtoothWave
 	return snd
 end function
 
@@ -27,15 +34,45 @@ crashSynth = function
 	return snd
 end function
 
+// A drawbar-style organ: a sum of sine harmonics, held at full volume
+// (each note is ended by a "-" or by the channel's next note).
+organWave = null
+organSynth = function
+	if outer.organWave == null then
+		harm = [[1, 1], [2, 0.7], [3, 0.5], [4, 0.35], [6, 0.2], [8, 0.15]]
+		w = []
+		for i in range(0, 127)
+			x = 2 * pi * i / 128
+			v = 0
+			for h in harm
+				v += h[1] * sin(h[0] * x)
+			end for
+			w.push v
+		end for
+		peak = 0
+		for v in w
+			if abs(v) > peak then peak = abs(v)
+		end for
+		for i in w.indexes
+			w[i] /= peak
+		end for
+		outer.organWave = w
+	end if
+	snd = new Sound
+	snd.init 2.5, 261.63, [1, 1, 1, 1, 1, 0.8, 0], organWave
+	return snd
+end function
+
 makeSong = function
 	song = tracker.Song.make
-	song.framesPerRow = 6
+	song.framesPerRow = 5		// 180 bpm (the source says 170)
 	song.rowsPerBar = 12
 
 	//--- Instruments -------------------------------------------------
 	// (the electric guitar sample is really a C3 power chord)
 	song.addInstrument "gtr", S + "elecGuitarC4.wav", 48, 0.42
 	song.addInstrument "mute", S + "elecGuitarC4.wav", 48, 0.36, 4
+	song.addSynth "organ", @organSynth, 60, 0.18
 	song.addSynth "bass", @bassSynth, 36, 0.32
 	song.addInstrument "bells", S + "ting.wav", 81, 0.55
 	song.addInstrument "cello", S + "celloLongC4.wav", 60, 1
@@ -47,7 +84,7 @@ makeSong = function
 	song.addInstrument "tom", S + "tom.wav", 60, 0.6
 	song.addInstrument "jingle", S + "tinkle-ring.wav", 60, 0.3
 
-	// Drum kit letters (uppercase in a pattern = accent)
+	// Drum kit letters (uppercase in a pattern = accent); not used yet
 	song.addDrum "k", song.instruments.kick
 	song.addDrum "s", song.instruments.snare
 	song.addDrum "h", song.instruments.hat
@@ -59,208 +96,284 @@ makeSong = function
 
 	//--- Channels ----------------------------------------------------
 	song.addChannel "lead", "gtr", -0.2
-	song.addChannel "harm", "gtr", 0.35
-	song.addChannel "rhyL", "mute", -0.7
-	song.addChannel "rhyR", "gtr", 0.7
+	song.addChannel "alto", "organ", 0.3
+	song.addChannel "tenor", "organ", -0.4
+	song.addChannel "bari", "organ", 0.45
 	song.addChannel "bass", "bass", 0
-	song.addChannel "bells", "bells", 0.25
-	song.addChannel "pad", "cello", -0.3
 	song.addChannel "drums", "", 0, true
 
-	//--- Patterns (12 rows per bar) -----------------------------------
-	// Melody from Leontovych's "Shchedryk", recast in G major (the motif
-	// is G F# G E, harmonized with major chords), an octave below the
-	// usual vocal range (the guitar sample can't go above G4).
+	//--- Patterns (generated from the MIDI file) ---------------------
+	// Velocities: accented notes are full volume, the rest /7.
 	p = song.patterns
-	p.osti   = "G3 . . . F#3 . G3 . E3 . . ."		// the famous ostinato
-	p.climb  = "B3 . . . A3 . B3 . G3 . . ."		// same, a third higher
-	p.bridge = [
-		"E4 . . . E4 . E4 . D4 . C4 .",
-		"B3 . . . B3 . B3 . A3 . G3 .",
-		"A3 . . . A3 . A3 . B3 . A3 .",
-		"E3 . . . E3 . E3 . E3 . . ."]
-	p.rise   = "B2 . C3 . D3 . E3 . F#3 . G3 . | A3 . B3 . A3 . . . G3 . . ."
-	p.riseH  = "D3 . E3 . F#3 . G3 . A3 . B3 . | C4 . D4 . C4 . . . B3 . . ."
-	p.bell   = "G5 . . . F#5/6 . G5/6 . E5/7 . . ."
-	p.bellFade = [
+	// intro: bars 1-4
+	p.lead_intro = [
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . ."]
+	// verse: bars 37-44
+	p.lead_verse = [
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . ."]
+	p.alto_verse = [
+		"G3 . . . . . . . - . . .",
+		"F3 . . . . . . . . . . .",
+		"Eb3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"G3 . . . . . . . - . . .",
+		"F3 . . . . . . . . . . .",
+		"Eb3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . ."]
+	p.tenor_verse = [
+		"- . . . . . . . . . . .",
 		". . . . . . . . . . . .",
-		"G5/7 . . . F#5/5 . G5/5 . E5/5 . . .",
-		"G5/5 . . . F#5/4 . G5/4 . E5/4 . . .",
-		"G5/4 . . . . . . . . . . ."]
-	// Verse melody: the original's alto line (bars 4-11), G F Eb D twice,
-	// moved down a tenth like the ostinato and then up an octave, so it
-	// sits above the ostinato.
-	p.desc = "E4 . . . . . . . . . . . | D4 . . . . . . . . . . . | C4 . . . . . . . . . . . | B3 . . . . . . . . . . ."
-	// Its harmony: the ostinato for four bars, then the original's tenor
-	// (Eb Bb C G in bars 8-11), in the same octave as desc.
-	p.descH = [
-		"G3 . . . F#3 . G3 . E3 . . .", "G3 . . . F#3 . G3 . E3 . . .",
-		"G3 . . . F#3 . G3 . E3 . . .", "G3 . . . F#3 . G3 . E3 . . .",
-		"C4 . . . . . . . . . . .", "G3 . . . . . . . . . . .",
-		"A3 . . . . . . . . . . .", "E3 . . . . . . . . . . ."]
-	// Verse 2 lead (over the original's bars 12-15 harmony, C Em Am Em):
-	// the motif's shape on each chord, in thirds and fourths above the
-	// ostinato, then a longer phrase that heads down into the climb.
-	p.tune2 = [
-		"E4 . . . D4 . E4 . C4 . . .",
-		"B3 . . . A3 . B3 . G3 . . .",
-		"C4 . . . B3 . C4 . A3 . . .",
-		"B3 . . . . . . . . . . .",
-		"E4 . . . D4 . E4 . G4 . . .",
-		"G4 . . . F#4 . E4 . D4 . B3 .",
-		"C4 . . . . . . . B3 . A3 .",
-		"A3 . . . . . . . F#3 . A3 ."]
-	// Cello lines from the original's tenor and alto parts
-	p.tenV1   = [		// bars 8-11: enters halfway through the verse
-		". . . . . . . . . . . .", ". . . . . . . . . . . .",
-		". . . . . . . . . . . .", ". . . . . . . . . . . .",
-		"C3 . . . . . . . . . . .", "G2 . . . . . . . . . . .",
-		"A2 . . . . . . . . . . .", "E2 . . . . . . . . . . ."]
-	p.tenV2   = "A2 . . . A2 . A2 . A2 . . . | B2 . . . B2 . B2 . B2 . . . | C3 . . . C3 . C3 . C3 . . . | B2 . . . B2 . B2 . B2 . . ."
-	p.tenClimb = "B2 . . . . . . . . . . . | C3 . . . . . . . . . . . | D3 . . . C3 . . . B2 . . . | E3 . D3 . C3 . . . B2 . . ."
-	p.tenBridge = [
-		"B2 . . . C3 . C3 . B2 . A2 .",
-		"B2 . . . B2 . B2 . B2 . . .",
-		"C3 . . . C3 . C3 . D3 . C3 .",
-		"B2 . . . B2 . B2 . B2 . . ."]
-	p.altRise = "B2 . . . . . . . . . . . | C3 . . . D3 . . . E3 . . ."
-	// Rhythm guitar (R = chord root) and bass (L = bass note of the chord)
-	p.ring    = "R2 . . . . . . . . . . ."
-	p.gallop  = "R2 . R2/6 R2/6 R2 . R2/6 R2/6 R2 . R2/6 R2/6"
-	p.chug8   = "R2 . R2/6 . R2 . R2/6 . R2 . R2/6 ."
-	p.brk     = "R2 . . R2 . . R2 . . . R2/6 R2/6 | R2 . . R2 . . R2 . . R2 . ."
-	p.b8      = "L1 . L1/7 . L1 . L1/7 . L1 . L1/7 ."
-	p.bGallop = "L1 . L1/6 L1/6 L1 . L1/6 L1/6 L1 . L1/6 L1/6"
-	p.bRing   = "L1 . . . . . . . . . . ."
-	p.bBrk    = "L1 . . L1 . . L1 . . . L1/6 L1/6 | L1 . . L1 . . L1 . . L1 . ."
-	p.cel     = "G3 . . . . . . . . . . . | . . . . . . . . . . . ."
-	p.celR    = "R3 . . . . . . . . . . . | . . . . . . . . . . . ."
-	p.hit     = "R2 . . . . . . . . . . ."
-	p.rest    = ". . . . . . . . . . . ."
-	p.endG    = "G3 . . . . . . . . . . ."
-	p.endB    = "B3 . . . . . . . . . . ."
-	// Drums.  k kick, s snare, h hat, o open hat, c crash, t tom, f floor tom, j jingle
-	p.tomQ    = "t . . . t . . . t . . ."
-	p.tomRoll = "T t T t F f F f F F F F"
-	p.gA      = "Kh . h . Sh . kh . Sh . h ."
-	p.gAc     = "KCh . h . Sh . kh . Sh . h ."
-	p.gB      = "Kh k kh k Sk k kh k Sk k kh k"
-	p.gBc     = "KCh k kh k Sk k kh k Sk k kh k"
-	p.gBj     = "Khj k khj k Skj k khj k Skj k khj k"
-	p.gBjc    = "KChj k khj k Skj k khj k Skj k khj k"
-	p.fill    = "Kh . h . S s s s T t F f"
-	p.roll    = "s s s s S s s s S S S S"
-	p.half    = "KCo . . . o . . . ko . . . | So . . . o . . . o . k k"
-	p.endD    = "KCF . . . . . . . . . . ."
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		"Eb3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .",
+		"G2 . . . . . . . . . . ."]
+	p.bari_verse = [
+		"- . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . ."]
+	p.bass_verse = [
+		"- . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . ."]
+	// chorus: bars 13-20
+	p.lead_chorus = [
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"D4 . . . C4/7 . D4/7 . Bb3/7 . . .",
+		"D4/7 . . . C4/7 . D4/7 . Bb3/7 . . .",
+		"D4/7 . . . C4/7 . D4/7 . Bb3/7 . . .",
+		"D4/7 . . . C4/7 . D4/7 . Bb3/7 . . ."]
+	p.alto_chorus = [
+		"G3 . . . G3/7 . G3/7 . - . . .",
+		"G3 . . . G3/7 . G3/7 . - . . .",
+		"G3 . . . G3/7 . G3/7 . - . . .",
+		"G3 . . . G3/7 . G3/7 . - . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . ."]
+	p.tenor_chorus = [
+		"C3 . . . C3/7 . C3/7 . C3/7 . . .",
+		"D3 . . . D3/7 . D3/7 . D3/7 . . .",
+		"Eb3 . . . Eb3/7 . Eb3/7 . Eb3/7 . . .",
+		"D3 . . . D3/7 . D3/7 . D3/7 . . .",
+		"D3/7 . . . D3/7 . D3/7 . D3/7 . . .",
+		"E3/7 . . . E3/7 . E3/7 . E3/7 . . .",
+		"F3/7 . . . Eb3/7 . Eb3/7 . D3/7 . . .",
+		"G3/7 . F3/7 . Eb3/7 . Eb3/7 . D3/7 . . ."]
+	p.bari_chorus = [
+		"Eb2/7 . . . Eb2/7 . Eb2/7 . Eb2/7 . . .",
+		"G2 . . . G2/7 . G2/7 . G2/7 . . .",
+		"C3 . . . C3/7 . C3/7 . C3/7 . . .",
+		"G2 . . . G2/7 . G2/7 . G2/7 . . .",
+		"G2/7 . . . G2/7 . G2/7 . G2/7 . . .",
+		"G2/7 . . . G2/7 . G2/7 . G2/7 . . .",
+		"G2/7 . . . G2/7 . G2/7 . G2/7 . . .",
+		"G2/7 . . . G2/7 . G2/7 . G2/7 . . ."]
+	// high: bars 21-28
+	p.lead_high = [
+		"G4/7 . . . G4/7 . G4/7 . F4/7 . Eb4/7 .",
+		"D4/7 . . . D4/7 . D4/7 . C4/7 . Bb3/7 .",
+		"C4/7 . . . C4/7 . C4/7 . D4/7 . C4/7 .",
+		"G3/7 . . . G3/7 . G3/7 . G3/7 . . .",
+		"- . E3/7 . F#3/7 . G3/7 . A3/7 . Bb3/7 .",
+		"C4/7 . D4/7 . C4/7 . . . Bb3/7 . . .",
+		"- . E3/7 . F#3/7 . G3/7 . A3/7 . Bb3/7 .",
+		"C4/7 . D4/7 . C4/7 . . . Bb3/7 . . ."]
+	p.alto_high = [
+		"Bb3 . . . Bb3/7 . Bb3/7 . Bb3/7 . . .",
+		"G3 . . . G3/7 . G3/7 . G3/7 . . .",
+		"G3 . . . G3/7 . G3/7 . G3/7 . . .",
+		"- . . . . . . . . . . .",
+		"D3/7 . . . . . . . . . . .",
+		"E3/7 . . . F#3/7 . . . G3/7 . . .",
+		"D3/7 . . . . . . . . . . .",
+		"E3/7 . . . F#3/7 . . . G3/7 . . ."]
+	p.tenor_high = [
+		"D3/7 . . . D3/7 . D3/7 . D3/7 . . .",
+		"D3/7 . . . D3/7 . C3/7 . D3/7 . . .",
+		"D3/7 . . . C3/7 . D3/7 . Bb2/7 . . .",
+		"D3/7 . . . C3/7 . D3/7 . Bb2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . ."]
+	p.bari_high = [
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2/7 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"D2/7 . . . . . . . . . . .",
+		"D2/7 . . . . . . . . . . .",
+		"D2/7 . . . . . . . . . . .",
+		"D2/7 . . . . . . . . . . ."]
+	// calm: bars 29-36
+	p.lead_calm = [
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . ."]
+	p.alto_calm = [
+		"D3 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . .",
+		"F3 . . . . . . . . . . .",
+		"Eb3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . ."]
+	p.tenor_calm = [
+		"Bb2 . . . . . . . . . . .",
+		"G2 . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . ."]
+	p.bari_calm = [
+		"G2 . . . . . . . . . . .",
+		"Eb2 . . . . . . . . . . .",
+		"A2 . . . . . . . . . . .",
+		"G2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . ."]
+	p.bass_calm = [
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"C2 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . ."]
+	// calm2: bars 61-68
+	p.lead_calm2 = [
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"Bb3 . . . A3/7 . Bb3/7 . G3/7 . . .",
+		"G3/7 . . . . . . . . . . .",
+		"G3/7 . . . . . . . . . . .",
+		"G3/7 . . . . . . . . . . .",
+		"G3/7 . . . . . . . . . . ."]
+	p.alto_calm2 = [
+		"D3 . . . . . . . . . . .",
+		"Bb2 . . . . . . . . . . .",
+		"F3 . . . . . . . . . . .",
+		"Eb3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . .",
+		"D3 . . . . . . . . . . ."]
+	p.tenor_calm2 = [
+		"Bb2 . . . . . . . . . . .",
+		"G2 . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .",
+		"C3 . . . . . . . . . . .",
+		"Bb2 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2 . . . A2/7 . Bb2/7 . G2/7 . . .",
+		"Bb2 . . . A2/7 . Bb2/7 . G2/7 . . ."]
+	p.bari_calm2 = [
+		"G2 . . . . . . . . . . .",
+		"Eb2 . . . . . . . . . . .",
+		"A2 . . . . . . . . . . .",
+		"G2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"D2 . . . . . . . . . . ."]
+	p.bass_calm2 = [
+		". . . . . . . . . . . .",
+		". . . . . . . . . . . .",
+		"D2 . . . . . . . . . . .",
+		"C2 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . .",
+		"G1 . . . . . . . . . . ."]
+	// ending: bars 69-70
+	p.lead_ending = [
+		"D4 . . . C4 . D4 . G3 . . .",
+		". . . . . . . . . . . ."]
+	p.alto_ending = [
+		"Bb3 . . . A3 . Bb3 . - . . .",
+		". . . . . . . . . . . ."]
+	p.tenor_ending = [
+		"- . . . . . . . . . . .",
+		"G2 . . . . . . . . . . ."]
+	p.bari_ending = [
+		"- . . . . . . . . . . .",
+		"D2 . . . . . . . . . . ."]
+	p.bass_ending = [
+		"- . . . . . . . . . . .",
+		"G1 . . . . . . . . . . ."]
 
 	//--- Sections ----------------------------------------------------
-	// Descending bass under the ostinato.  The upper notes follow the
-	// original's harmony (Gm F Eb Gm/D, then Eb Bb Cm Gm), so each chord
-	// fits the alto line in desc.
-	progV = "G D/F# C/E G/D C G/B Am G/D"
+	// Bars 37-64 of the source repeat bars 5-32, so verse, chorus and
+	// high are played twice.  (The verse starts by stopping the lower
+	// voices, which matters on its second time through.)
+	chans = ["lead", "alto", "tenor", "bari", "bass"]
+	addSec = function(name, bars)
+		parts = {}
+		for c in chans
+			pname = c + "_" + name
+			if p.hasIndex(pname) then parts[c] = pname
+		end for
+		song.addSection name, bars, "Gm", parts
+	end function
+	addSec "intro", 4		// bars 1-4
+	addSec "verse", 8		// bars 5-12 and 37-44
+	addSec "chorus", 8		// bars 13-20 and 45-52
+	addSec "high", 8		// bars 21-28 and 53-60
+	addSec "calm", 8		// bars 29-36
+	addSec "calm2", 8		// bars 61-68
+	addSec "ending", 2		// bars 69-70
 
-	song.addSection "intro1", 4, "G", {
-		"bells": "bell",
-		"pad": "cel" }
-
-	song.addSection "intro2", 4, "G", {
-		"bells": "bell",
-		"pad": "cel",
-		"rhyR": "ring",
-		"bass": "bRing",
-		"drums": "tomQ*3 tomRoll" }
-
-	// The melody enters; the ostinato moves to the bells
-	song.addSection "verse1", 8, progV, {
-		"lead": "desc",
-		"bells": "bell",
-		"pad": "tenV1",
-		"rhyL": "gallop",
-		"rhyR": "ring",
-		"bass": "b8",
-		"drums": "gAc gA*6 fill" }
-
-	// The original's bars 12-15 harmony, twice; the ostinato is now on
-	// the second guitar and the bells
-	song.addSection "verse2", 8, "C Em Am Em C Em Am D", {
-		"lead": "tune2",
-		"harm": "osti",
-		"pad": "tenV2",
-		"rhyL": "gallop",
-		"rhyR": "ring",
-		"bass": "bGallop",
-		"bells": "bell",
-		"drums": "gBc gB*6 fill" }
-
-	// Bars 17-20: the motif a third higher
-	song.addSection "climb", 4, "G C G Em", {
-		"lead": "climb",
-		"harm": "osti",
-		"pad": "tenClimb",
-		"rhyL": "gallop",
-		"rhyR": "ring",
-		"bass": "bGallop",
-		"bells": "climb+24",
-		"drums": "gBc gB*2 fill" }
-
-	// Bars 21-24
-	song.addSection "bridge", 4, "C G Am Em", {
-		"lead": "bridge",
-		"harm": "bridge-12",
-		"rhyL": "chug8",
-		"rhyR": "ring",
-		"bass": "osti-24",		// as in the original, the bass takes the ostinato
-		"bells": "bridge+24",
-		"pad": "tenBridge",
-		"drums": "gAc gA*2 fill" }
-
-	// Bars 25-28: the rising scale, twice
-	song.addSection "rise", 4, "G Am G D", {
-		"lead": "rise",
-		"harm": "riseH",
-		"pad": "altRise",
-		"rhyL": "gallop",
-		"rhyR": "ring",
-		"bass": "bGallop",
-		"drums": "gBc gB*2 roll" }
-
-	song.addSection "brk", 8, "G G Em Em C C C/D C/D", {
-		"rhyL": "brk",
-		"bass": "bBrk",
-		"bells": "bell",
-		"drums": "half*3 roll*2" }
-
-	song.addSection "verse3", 8, progV, {
-		"lead": "desc",
-		"harm": "descH",
-		"rhyL": "gallop",
-		"rhyR": "ring",
-		"bass": "bGallop",
-		"bells": "bell",
-		"pad": "celR",
-		"drums": "gBjc gBj*6 fill" }
-
-	song.addSection "outro", 4, "G", {
-		"lead": "endG rest*3",
-		"harm": "endB rest*3",
-		"rhyR": "hit rest*3",
-		"bass": "bRing rest*3",
-		"bells": "bellFade",
-		"drums": "endD rest*3" }, 7
-
-	song.order = ["intro1", "intro2", "verse1", "verse2", "climb", "bridge", "rise",
-		"brk", "verse3", "climb", "bridge", "rise", "outro"]
+	song.order = ["intro", "verse", "chorus", "high", "calm",
+		"verse", "chorus", "high", "calm2", "ending"]
 	song.compile
 	return song
 end function
 
 // Audition a pattern with this song's instruments (default "gtr"), e.g.
-//	carol.play "B3 . . . A3 . B3 . G3 . . ."
-//	carol.play "B5 . . . A5/6 . B5/6 . G5/7 . . .", "bells"
+//	carol.play "Bb3 . . . A3 . Bb3 . G3 . . ."
+//	carol.play "D3 . . . . . . . . . . .", "organ"
 //	carol.play "Kh . h . Sh . kh . Sh . h .", "drums", 4
 // See tracker.Song.playPattern for the other options.
 cachedSong = null
-play = function(pat, instName="gtr", count=1, chord="G")
+play = function(pat, instName="gtr", count=1, chord="Gm")
 	if outer.cachedSong == null then outer.cachedSong = makeSong
 	outer.cachedSong.playPattern pat, instName, count, chord
 end function
