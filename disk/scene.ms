@@ -15,6 +15,7 @@ import "tree"
 import "effects"
 import "tracker"
 import "carol"
+import "wumpus"
 
 // Fallback scroll text, used only if scrollText.txt can't be found.
 defaultScrollText = "    MERRY CHRISTMAS FROM MINI MICRO!     "
@@ -70,6 +71,7 @@ setup = function
 		snow.SnowLayer.make(farSnowDisp, 90, 3, [0.25, 0.45], 140, y + 2, 0.4),
 		snow.SnowLayer.make(midSnowDisp, 45, 6, [0.6, 1.0], 190, y - 4, 0.7),
 		snow.SnowLayer.make(nearSnowDisp, 18, 12, [1.4, 2.2], 220, -20, 1.2)]
+	globals.theWumpus = wumpus.Wumpus.make(farSnowDisp, bgDisp, backdrop)
 	setupMusic
 	globals.frame = 0
 end function
@@ -158,5 +160,6 @@ update = function
 	end for
 	scroll.update
 	xmasTree.update
+	if theWumpus then theWumpus.update
 	demoArea.update remaining
 end function

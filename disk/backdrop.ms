@@ -29,6 +29,8 @@ glintColor = "#BED2F0"
 bankColor = "#C0D0F0"
 
 pondRows = []		// opaque ice color for each row y (0 to horizonY-1)
+forestTrees = []		// [x, height] of every tree in the forest (both rows)
+forestColors = ["#101828", "#070A12"]		// far row, near row
 glints = []			// streaks in the ice: [x, y, length, color]
 
 white1x1 = Image.create(1, 1, color.white)
@@ -105,14 +107,16 @@ drawBackground = function(g)
 	end for
 	// forest: a far row (lighter), then a near row (darker), each with
 	// its reflection
-	rows = [{"col":"#101828", "hmin":30, "hmax":60, "step":14},
-	        {"col":"#070A12", "hmin":40, "hmax":95, "step":22}]
+	rows = [{"col":forestColors[0], "hmin":30, "hmax":60, "step":14},
+	        {"col":forestColors[1], "hmin":40, "hmax":95, "step":22}]
+	outer.forestTrees = []
 	for row in rows
 		x = -20
 		while x < 990
 			h = row.hmin + rnd * (row.hmax - row.hmin)
 			drawPine g, x, h, row.col
 			drawPine g, x, h, row.col, true
+			forestTrees.push [x, h]
 			x += row.step * (0.6 + rnd * 0.8)
 		end while
 	end for
