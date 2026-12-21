@@ -80,6 +80,7 @@ setupMusic = function
 	globals.song = carol.makeSong
 	song.prewarm
 	globals.player = song.player
+	demoArea.player = player
 	// tag each sound with its instrument name, so we can tell what played
 	for ch in song.channels
 		for name in ch.sounds.indexes

@@ -404,9 +404,161 @@ SpinText.update = function(demo, t, fade)
 end function
 
 //----------------------------------------------------------------------
+// VU meters: six meters arranged like the arms of a snowflake, tumbling
+// gently in 3D.  Each shows the louder of two music channels.  A meter
+// is two sprites with the same bar image: one tinted dark, always whole,
+// and one tinted bright, cut off (by setCorners and setUVs) at the
+// current level.  A third sprite marks the recent peak.
+VUMeters = new Effect
+// (channel names from carol.ms; missing names are just ignored)
+VUMeters.pairs = [["lead", "sleigh"], ["rhyL", "bass"], ["alto", "drums"],
+	["tenor", "lead"], ["rhyR", "bass"], ["bari", "alto"]]
+VUMeters.nBars = 10
+VUMeters.barH = 6		// bar thickness, in image pixels
+VUMeters.gap = 4		// space between bars
+VUMeters.barW = 28		// bar width (across the meter)
+VUMeters.inner = 22		// distance from center to the bottom of a meter
+VUMeters.darkColor = "#2E8A3C"
+VUMeters.litColor = "#FF2828"
+VUMeters.peakColor = "#FFFFFF"
+
+VUMeters.prepare = function
+	pitch = self.barH + self.gap
+	self.len = self.nBars * pitch - self.gap
+	g = new PixelDisplay
+	g.clear color.clear, self.barW, self.len
+	for i in range(0, self.nBars - 1)
+		g.fillRect 0, i * pitch, self.barW, self.barH, color.white
+	end for
+	self.image = g.getImage
+	self.barImage = self.image.getImage(0, 0, self.barW, self.barH)
+end function
+
+VUMeters.start = function(demo)
+	self.meters = []
+	sprites = []
+	for i in range(0, 5)
+		m = {"level":0, "peak":0, "hold":0}
+		m.dark = new Sprite; m.dark.image = self.image
+		m.lit = new Sprite; m.lit.image = self.image
+		m.top = new Sprite; m.top.image = self.barImage
+		sprites += [m.dark, m.lit, m.top]
+		self.meters.push m
+	end for
+	demo.disp.sprites = sprites
+	self.chanLevels = {}		// channel name -> current loudness (0-1)
+	self.chanMax = {}		// channel name -> loudest volume seen so far
+	self.hub = new Sprite
+	self.hub.image = dotImage
+	self.hub.x = demo.cx; self.hub.y = demo.cy
+	demo.disp.sprites.push self.hub
+end function
+
+// Update our estimate of how loud each channel is.  (We can't measure
+// the sound itself, so we model it: a note jumps to its volume, sags
+// slowly while it rings, and drops quickly once it's stopped.)
+VUMeters.updateLevels = function(demo, t)
+	player = demo.player
+	if player == null then
+		// no music: make something up, for testing
+		for p in self.pairs
+			for name in p
+				self.chanLevels[name] = abs(sin(t * 0.05 * (1 + name.len / 3) + name.code))
+			end for
+		end for
+		return
+	end if
+	chans = player.song.channels
+	for e in player.triggered
+		name = chans[e[1]].name
+		vol = e[3]
+		if not self.chanMax.hasIndex(name) or vol > self.chanMax[name] then self.chanMax[name] = vol
+		if self.chanMax[name] > 0 then self.chanLevels[name] = vol / self.chanMax[name]
+	end for
+	for ch in chans
+		if not self.chanLevels.hasIndex(ch.name) then continue
+		if ch.cur != null and ch.cur.isPlaying then
+			self.chanLevels[ch.name] *= 0.992
+		else
+			self.chanLevels[ch.name] *= 0.8
+		end if
+	end for
+end function
+
+VUMeters.update = function(demo, t, fade)
+	self.updateLevels demo, t
+	r = rotSines(0.45 * sin(t * 0.013), 0.35 * sin(t * 0.0093), t * 0.006)
+	D = 700
+	pop = 1 + 0.08 * demo.pulse
+	n = self.nBars
+	pitch = self.barH + self.gap
+	hw = self.barW / 2
+	dark = fadeColor(self.darkColor, fade)
+	lit = fadeColor(color.lerp(self.litColor, "#FFFFFF", 0.3 * demo.pulse), fade)
+	peakC = fadeColor(self.peakColor, fade)
+	// project a point at distance d along the arm (direction c, s), and
+	// offset w across it, into screen coordinates
+	rot = @rotate		// (a nested function sees our locals, not module globals)
+	proj = function(c, s, d, w)
+		p = rot([d * c - w * s, d * s + w * c, 0], r)
+		k = D / (D - p[2])
+		return [demo.cx + p[0] * k, demo.cy + p[1] * k]
+	end function
+	for i in range(0, 5)
+		m = self.meters[i]
+		// the meter's level: the louder of its two channels, with a
+		// little flicker, rising fast and falling smoothly
+		target = 0
+		for name in self.pairs[i]
+			if self.chanLevels.hasIndex(name) then target = mathUtil.max(target, self.chanLevels[name])
+		end for
+		target *= 0.9 + 0.1 * rnd
+		m.level = mathUtil.max(target, m.level * 0.9)
+		lvl = round(m.level * n)
+		if lvl >= m.peak then
+			m.peak = lvl; m.hold = 30
+		else if m.hold > 0 then
+			m.hold -= 1
+		else if t % 4 == 0 then
+			m.peak -= 1
+		end if
+		// lay out the three sprites
+		a = i * pi / 3
+		c = cos(a); s = sin(a)
+		d0 = self.inner * pop
+		sc = pop		// image pixels -> world units
+		m.dark.setCorners [proj(c,s, d0, -hw), proj(c,s, d0, hw),
+			proj(c,s, d0 + self.len * sc, hw), proj(c,s, d0 + self.len * sc, -hw)]
+		m.dark.tint = dark
+		if lvl > 0 then
+			f = (lvl * pitch - self.gap) / self.len
+			d1 = d0 + self.len * sc * f
+			m.lit.setCorners [proj(c,s, d0, -hw), proj(c,s, d0, hw),
+				proj(c,s, d1, hw), proj(c,s, d1, -hw)]
+			m.lit.setUVs [[0, 0], [1, 0], [1, f], [0, f]]
+			m.lit.tint = lit
+		else
+			m.lit.tint = color.clear
+		end if
+		if m.peak > lvl then
+			d1 = d0 + (m.peak - 1) * pitch * sc
+			d2 = d1 + self.barH * sc
+			m.top.setCorners [proj(c,s, d1, -hw), proj(c,s, d1, hw),
+				proj(c,s, d2, hw), proj(c,s, d2, -hw)]
+			m.top.tint = peakC
+		else
+			m.top.tint = color.clear
+		end if
+	end for
+	self.hub.scale = 1.4 + 0.8 * demo.pulse
+	self.hub.tint = fadeColor(color.lerp(self.darkColor, "#FFFFFF", 0.4 + 0.6 * demo.pulse), fade)
+end function
+
+//----------------------------------------------------------------------
 // The sequencer.
 Demo = {}
 Demo.fadeFrames = 60
+Demo.player = null		// music player, if any (for effects that react to it)
 
 Demo.make = function(disp, cx, cy)
 	d = new Demo
@@ -416,7 +568,7 @@ Demo.make = function(disp, cx, cy)
 	d.pulse = 0
 	k32 = new Lissajous
 	k32.a = 2; k32.b = 3; k32.c = 4
-	d.effects = [new Lissajous, new CandyBars, new Snowflake, new SpinText, new GiftBox, k32]
+	d.effects = [new Lissajous, new CandyBars, new VUMeters, new Snowflake, new SpinText, new GiftBox, k32]
 	// For debugging, assign just one: d.effects = [new GiftBox]
 	for e in d.effects
 		e.prepare
